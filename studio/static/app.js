@@ -240,6 +240,24 @@ const STATUS = { queued: "в очереди", running: "выполняется",
 const fmtTime = (t) => new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const dur = (j) => j.started && j.finished ? ` · ${Math.round(j.finished - j.started)} с` : "";
 
+const fmtIdle = (s) => s >= 60 ? `${Math.floor(s / 60)} мин` : `${s} с`;
+
+// Строка этапа: «Генерация · шаг 3/8» и, если движок молчит, — сколько и что будет дальше.
+function stageHTML(j) {
+  if (j.status === "queued") return `<div class="stage">Ожидает очереди</div>`;
+  let line = esc(j.stage || "");
+  if (j.step) line += ` · шаг ${esc(j.step)}`;
+  let warn = "";
+  if (j.idle >= j.stall_warn) {
+    warn = `<div class="stall">Движок не подаёт признаков работы ${fmtIdle(j.idle)}. ` +
+      `Если так продлится ${fmtIdle(j.stall_kill)}, студия перезапустит движок и отметит задачу ошибкой. ` +
+      `Можно не ждать — нажмите «Отменить».</div>`;
+  } else if (j.idle >= 30) {
+    line += ` · последняя активность ${fmtIdle(j.idle)} назад`;
+  }
+  return `<div class="stage">${line}</div>${warn}`;
+}
+
 function jobSignature(j) { return [j.status, j.outputs.length, j.favorite, j.error].join("|"); }
 
 function jobHTML(j) {
@@ -264,7 +282,7 @@ function jobHTML(j) {
     </div>
     ${p.prompt ? `<div class="job-prompt">${esc(p.prompt)}</div>` : ""}
     ${p.refs?.length ? `<div class="job-refs">${p.refs.map((r, i) => `<img src="/uploads/${r.upload_id}" title="${i + 1}: ${esc(S.roles[r.role] || r.role)}" alt="">`).join("")}</div>` : ""}
-    ${active ? `<div class="progress"><div style="width:${Math.round((j.progress || 0) * 100)}%"></div></div><div class="stage">${esc(j.stage || (j.status === "queued" ? "Ожидает очереди" : ""))}</div>` : ""}
+    ${active ? `<div class="progress"><div style="width:${Math.round((j.progress || 0) * 100)}%"></div></div><div class="stage-box">${stageHTML(j)}</div>` : ""}
     ${j.error ? `<div class="job-error">${esc(j.error)}</div>` : ""}
     ${j.outputs.length ? `<div class="outs">${j.outputs.map((o, i) => outHTML(j, o, i)).join("")}</div>` : ""}`;
 }
@@ -301,8 +319,8 @@ function renderJobs(list) {
     } else if (j.status === "running") {
       const bar = el.querySelector(".progress > div");
       if (bar) bar.style.width = `${Math.round((j.progress || 0) * 100)}%`;
-      const st = el.querySelector(".stage");
-      if (st) st.textContent = j.stage || "";
+      const st = el.querySelector(".stage-box");
+      if (st) st.innerHTML = stageHTML(j);
     }
     if (prev ? prev.nextSibling !== el : box.firstChild !== el) prev ? prev.after(el) : box.prepend(el);
     prev = el;
@@ -343,9 +361,24 @@ async function refreshStatus(once) {
   try {
     const s = await api("/api/status");
     const el = $("#status");
-    el.classList.toggle("ok", s.engine === "running");
-    const gpu = s.gpu ? `${s.gpu.name} · свободно ${(s.gpu.vram_free / 2 ** 30).toFixed(1)} из ${(s.gpu.vram_total / 2 ** 30).toFixed(1)} ГБ` : "движок запускается…";
-    el.innerHTML = `<span class="dot"></span>${esc(gpu)}${s.queued ? ` · в работе: ${s.queued}` : ""}`;
+    el.classList.toggle("ok", s.engine === "running" || s.engine === "busy");
+    el.classList.toggle("bad", s.engine === "not_responding");
+    const ENGINE = {
+      starting: "движок запускается…",
+      busy: "движок занят тяжёлой операцией",
+      not_responding: "движок не отвечает",
+      stopped: "движок остановлен — запустится с новой задачей",
+    };
+    let text = s.gpu ? `${s.gpu.name} · свободно ${(s.gpu.vram_free / 2 ** 30).toFixed(1)} из ${(s.gpu.vram_total / 2 ** 30).toFixed(1)} ГБ` : ENGINE[s.engine] || s.engine;
+    if (s.queued) text += ` · в работе: ${s.queued}`;
+    const r = s.last_restart;
+    let title = "";
+    if (r && Date.now() / 1000 - r.time < 3600) {
+      text += " · движок перезапускался";
+      title = `${new Date(r.time * 1000).toLocaleTimeString("ru-RU")}: ${r.reason}`;
+    }
+    el.innerHTML = `<span class="dot"></span>${esc(text)}`;
+    el.title = title;
   } catch { $("#status").textContent = "сервер недоступен"; }
   statusTimer = setTimeout(refreshStatus, 5000);
 }

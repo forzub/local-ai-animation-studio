@@ -51,6 +51,10 @@ def row_to_job(row):
     j["outputs"] = json.loads(j["outputs"])
     j["favorite"] = bool(j["favorite"])
     j.update(live.get(j["id"], {}))
+    if j["status"] == "running" and engine.watch is not None:
+        j["idle"] = round(engine.watch.idle)
+        j["stall_warn"] = config.ENGINE_STALL_WARN
+        j["stall_kill"] = config.ENGINE_STALL_KILL
     return j
 
 
@@ -171,7 +175,9 @@ async def _run(job):
             def on_progress(stage, step, total, i=i, s=s, label=label):
                 if stage:
                     state["stage"] = label + stage + (f" · вариант {i + 1}/{count}" if count > 1 else "")
+                    state.pop("step", None)
                 if step is not None and total:
+                    state["step"] = f"{step}/{total}"
                     state["progress"] = (i + (s + step / total) / n_stages) / count
 
             if role is None and recipe.heavy:

@@ -20,3 +20,8 @@ COMFY_URL = f"http://127.0.0.1:{COMFY_PORT}"
 
 for d in (COMFY_INPUT, COMFY_OUTPUT, UPLOADS, LOGS, OUTPUTS):
     d.mkdir(parents=True, exist_ok=True)
+
+# Сторож зависаний движка: «активность» — сообщения движка, рост его журнала,
+# процессорное время и чтение с диска процесса движка, загрузка GPU.
+ENGINE_STALL_WARN = int(os.environ.get("STUDIO_STALL_WARN", "120"))   # с: предупреждение в интерфейсе
+ENGINE_STALL_KILL = int(os.environ.get("STUDIO_STALL_KILL", "900"))   # с: перезапуск движка, задача — ошибка

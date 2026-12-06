@@ -27,6 +27,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .status { margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--warn); }
 .status.ok .dot { background: var(--ok); }
+.status.bad { color: var(--bad); } .status.bad .dot { background: var(--bad); }
 
 .layout { display: grid; grid-template-columns: 400px 1fr; min-height: calc(100% - 50px); }
 .composer { border-right: 1px solid var(--line); padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 50px; height: calc(100vh - 50px); overflow-y: auto; background: var(--panel); }
@@ -89,6 +90,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .progress { height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
 .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
 .stage { font-size: 12.5px; color: var(--muted); }
+.stall { font-size: 12.5px; color: var(--warn); margin-top: 4px; }
 .job-error { color: #ffc9c9; background: #3a1c1f; border-radius: 6px; padding: 6px 8px; font-size: 12.5px; margin-top: 6px; white-space: pre-wrap; }
 .outs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
 .out { position: relative; border-radius: 8px; overflow: hidden; background: #000; }

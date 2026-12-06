@@ -23,6 +23,7 @@ STATIC = config.ROOT / "studio" / "static"
 @asynccontextmanager
 async def lifespan(app):
     jobs.init_db()
+    engine.reap_orphan()
     worker = asyncio.create_task(jobs.worker())
     warm = asyncio.create_task(engine.ensure_running())  # движок стартует заранее, ошибки увидит первая задача
     yield
@@ -67,8 +68,11 @@ def list_models():
 
 @app.get("/api/status")
 async def status():
-    alive = await engine.alive()
-    out = {"engine": "running" if alive else "starting"}
+    state = await engine.state()
+    alive = state == "running"
+    out = {"engine": state, "last_restart": engine.last_restart}
+    if engine.watch is not None:
+        out["idle"] = round(engine.watch.idle)
     if alive:
         dev = (await engine.system_stats())["devices"][0]
         # "cuda:0 Quadro RTX 3000 : cudaMallocAsync" -> "Quadro RTX 3000"

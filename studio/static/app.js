@@ -179,14 +179,22 @@ async function submit(ev) {
   if (!p.prompt && !p.refs.length) { showError("Введите промпт или прикрепите референс"); return; }
   $("#go").disabled = true;
   try {
-    await api("/api/jobs", { method: "POST", body: JSON.stringify(p) });
+    const { id } = await api("/api/jobs", { method: "POST", body: JSON.stringify(p) });
     await refreshJobs();
-    $("#jobs").scrollIntoView({ behavior: "smooth", block: "start" });
+    showNewJob(id);
   } catch (e) { showError(e.message); }
   finally { $("#go").disabled = false; }
 }
 
 /* повторить задачу: загрузить её параметры в композер */
+// Новая задача: прокрутить к её карточке и подсветить, чтобы было видно, что она принята.
+function showNewJob(id) {
+  const el = id && $("#jobs").querySelector(`[data-id="${id}"]`);
+  if (!el) { $("#jobs").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+}
+
 function loadParams(job, keepSeed) {
   const p = job.params;
   const m = S.models.find((x) => x.id === p.model);
@@ -274,8 +282,9 @@ function jobHTML(j) {
       <span class="spacer"></span>
       <div class="job-actions">
         ${active ? `<button class="btn" data-act="cancel">Отменить</button>` : `
-        <button class="btn" data-act="repeat" title="Загрузить параметры с тем же seed">Повторить</button>
-        <button class="btn" data-act="vary" title="Те же параметры, новый seed">Новый seed</button>
+        <button class="btn" data-act="repeat" title="Сразу поставить в очередь с теми же параметрами и seed">Повторить</button>
+        <button class="btn" data-act="vary" title="Сразу поставить в очередь с теми же параметрами и новым seed">Новый seed</button>
+        <button class="btn" data-act="form" title="Перенести параметры в форму, чтобы изменить их перед запуском">В форму</button>
         <button class="btn ${j.favorite ? "fav-on" : ""}" data-act="fav" title="Избранное">★</button>
         <button class="btn" data-act="del" title="Удалить из истории вместе с файлами">Удалить</button>`}
       </div>
@@ -441,8 +450,14 @@ function bind() {
     const act = e.target.closest("[data-act]")?.dataset.act;
     try {
       if (act === "cancel") await api(`/api/jobs/${job.id}/cancel`, { method: "POST" });
-      if (act === "repeat") loadParams(job, true);
-      if (act === "vary") { await api("/api/jobs", { method: "POST", body: JSON.stringify({ ...job.params, seed: null }) }); }
+      if (act === "form") loadParams(job, true);
+      if (act === "repeat" || act === "vary") {
+        const params = act === "repeat" ? job.params : { ...job.params, seed: null };
+        const { id } = await api("/api/jobs", { method: "POST", body: JSON.stringify(params) });
+        await refreshJobs();
+        showNewJob(id);
+        return;
+      }
       if (act === "fav") await api(`/api/jobs/${job.id}/favorite?value=${!job.favorite}`, { method: "POST" });
       if (act === "del") { if (!confirm("Удалить задачу и её файлы с диска?")) return; await api(`/api/jobs/${job.id}`, { method: "DELETE" }); }
       if (act) refreshJobs();

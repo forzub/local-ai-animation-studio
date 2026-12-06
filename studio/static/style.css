@@ -76,6 +76,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .empty { color: var(--muted); text-align: center; padding: 60px 0; }
 
 .job { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; }
+.job.flash { animation: jobflash 2.4s ease-out; }
+@keyframes jobflash { 0%, 35% { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); } 100% { border-color: var(--line); box-shadow: none; } }
 .job-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
 .job-head .badge { padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--text); }
 .badge.done { color: var(--ok); } .badge.failed { color: var(--bad); } .badge.running, .badge.queued { color: var(--warn); } .badge.cancelled { color: var(--muted); }
